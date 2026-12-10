@@ -4,6 +4,8 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
 
 public class ClientHandler extends Thread {
     private final Socket socket;
@@ -15,33 +17,24 @@ public class ClientHandler extends Thread {
         this.in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         this.out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
 
-    
-    
-    
-    
     }
 
+    // metodo per punto 5 per non stare a stampare la risposta ogni volta
 
-//metodo per punto 5 per non stare a stampare la risposta ogni volta
+    private void inviaRisposta(int codice, String frase, String tipo, String contenuto) {
+        // Calcola la lunghezza esatta in byte (fondamentale se ci sono lettere
+        // accentate!)
+        byte[] byteContenuto = contenuto.getBytes(StandardCharsets.UTF_8);
 
-private void inviaRisposta(int codice, String frase, String tipo, String contenuto) {
-    // Calcola la lunghezza esatta in byte (fondamentale se ci sono lettere accentate!)
-    byte[] byteContenuto = contenuto.getBytes(StandardCharsets.UTF_8);
-
-    out.println(codice + " " + frase);
-    out.println("Content-Type: " + tipo);
-    out.println("Content-Length: " + byteContenuto.length);
-    out.println(); // Riga vuota che separa intestazioni e corpo
-    out.print(contenuto);
-    out.flush(); // Assicura che i dati vengano inviati subito
-}
-
-
+        out.println(codice + " " + frase);
+        out.println("Content-Type: " + tipo);
+        out.println("Content-Length: " + byteContenuto.length);
+        out.println(); // Riga vuota che separa intestazioni e corpo
+        out.print(contenuto);
+        out.flush(); // Assicura che i dati vengano inviati subito
+    }
 
     // Inizio punto 2
-
-
-
 
     @Override
     public void run() {
@@ -57,35 +50,83 @@ private void inviaRisposta(int codice, String frase, String tipo, String contenu
             if (parti.length > 3) {
                 inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata");
                 out.println();
+                return;
             } else if (parti.length < 3) {
-                inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata");
-                out.println();
-            }
-            
-            // Accetta solo lettere, numeri, _ e - seguiti da .txt (es. "prova.txt",
-            // "doc_1.txt")
-            else if (parti[1].contains(".") || parti[1].contains(" ")|| !parti[1].startsWith("/") || !parti[2].startsWith("ARCH/")) {
                 inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata");
                 out.println();
                 return;
             }
-            else if (!parti[2].endsWith("1.0")){
+
+            // Accetta solo lettere, numeri, _ e - seguiti da .txt (es. "prova.txt",
+            // "doc_1.txt")
+            else if (parti[1].contains(".") || parti[1].contains(" ") || !parti[1].startsWith("/")
+                    || !parti[2].startsWith("ARCH/")) {
+                inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata");
+                out.println();
+                return;
+            } else if (!parti[2].endsWith("1.0")) {
                 inviaRisposta(505, "Version Not Supported", "text/plain; charset=utf-8", "Versione non supportata");
+                return;
             }
 
-            else {
+            Map<String, String> headers = new HashMap<>();
+            String riga;
 
-                if (parti[0].equals("LEGGI")) {
-                    if (parti[1].equals(null) || parti[1].equals("LEGGI")) {
-                        inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata");
-                    }
+            while (true) {
+                riga = in.readLine();
 
-                    String nomeFile = parti[1];
-                    int count = 0;
+                if (riga == null) {
+                    return;
+                }
+
+                if (riga.isEmpty()) {
+                    break;
+                }
+
+                int duePunti = riga.indexOf(':');
+                if (duePunti <= 0) {
+                    inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Intestazione non valida");
+                    return;
+                }
+
+                String nome = riga.substring(0, duePunti).trim().toLowerCase();
+                String valore = riga.substring(duePunti + 1).trim();
+
+                headers.put(nome, valore);
+            }
+
+            String userAgent = headers.get("user-agent");
+            String accept = headers.get("accept");
+
+            if (userAgent != null && !userAgent.isEmpty()) {
+                System.out.println("User-Agent: " + userAgent);
+            }
+
+            if (parti[0].equals("LEGGI")) {
+                if (parti[1].equals(null) || parti[1].equals("LEGGI")) {
+                    inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata");
+                }
+
+                String nomeFile = parti[1];
+                String NF;
+                int count = 0;
+
+                if (accept.contains("text/markdown") || accept.contains("TEXT/MARKDOWN")) {
+                    NF = nomeFile + "." + "md";
+                    File cartella = new File("collaborazione/src/documenti");
+                    File file = new File(cartella, NF);
+                } else if (accept.contains("text/plain") || accept.contains("TEXT/PLAIN")) {
+                    NF = nomeFile + "." + "txt";
+                    File cartella = new File("collaborazione/src/documenti");
+                    File file = new File(cartella, NF);
+                } else if (accept.contains("text/csv") || accept.contains("TEXT/CSV")) {
+                    inviaRisposta(406, "Not Acceptable", "text/plain; charset=utf-8", "Formato non accettabile");
+                    return;
+                } else {
 
                     for (int i = 0; i < 3; i++) {
                         count = count + 1;
-                        String NF;
+                        NF = "";
                         // adattato a richiesta della tappa 3
                         NF = nomeFile + "." + AllowedExt[i][0];
                         System.out.println(NF);
@@ -108,21 +149,24 @@ private void inviaRisposta(int codice, String frase, String tipo, String contenu
                                 return;
 
                             } catch (IOException e) {
-                                inviaRisposta(500, "Internal Server Error", "text/plain; charset=utf-8", "Problema del sv");
+                                inviaRisposta(500, "Internal Server Error", "text/plain; charset=utf-8",
+                                        "Problema del sv");
                             }
 
                         } else {
                             if (count == 3) {
-                                 inviaRisposta(404, "Not Found", "text/plain; charset=utf-8", "File \"" + nomeFile + "\" non trovato.");
+                                inviaRisposta(404, "Not Found", "text/plain; charset=utf-8",
+                                        "File \"" + nomeFile + "\" non trovato.");
                                 count = 0;
                             }
 
                         }
                     }
-
-                } else {
-                    inviaRisposta(501, "Not Implemented", "text/plain; charset=utf-8", "Comando \"" + parti[0] + "\" non supportato.");
                 }
+
+            } else {
+                inviaRisposta(501, "Not Implemented", "text/plain; charset=utf-8",
+                        "Comando \"" + parti[0] + "\" non supportato.");
             }
 
         } catch (IOException e) {
