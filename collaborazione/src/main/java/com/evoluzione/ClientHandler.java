@@ -27,7 +27,7 @@ public class ClientHandler extends Thread {
 
             String headers = "HTTP/1.0 " + codice + " " + frase + "\r\n" +
                     "Content-Type: " + tipo + "\r\n" +
-                    "Content-Length: "+ byteContenuto.length + "\r\n" +
+                    "Content-Length: " + byteContenuto.length + "\r\n" +
                     "Connection: " + connessione + "\r\n" +
                     (keepAlive ? "Keep-Alive: timeout=10\r\n" : "") +
                     "\r\n";
@@ -38,6 +38,19 @@ public class ClientHandler extends Thread {
         } catch (IOException e) {
             System.err.println("Errore nell'invio della risposta: " + e.getMessage());
         }
+    }
+
+    private boolean risorsaValida(String risorsa) {
+        if (risorsa == null || !risorsa.startsWith("/")) {
+            return false;
+        }
+        String[] segmenti = risorsa.split("/", -1);
+        for (int i = 1; i < segmenti.length; i++) {
+            if (segmenti[i].isEmpty() || segmenti[i].contains(".") || segmenti[i].contains("\\")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -73,8 +86,7 @@ public class ClientHandler extends Thread {
                 if (parti.length > 3 || parti.length < 3) {
                     inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata", false);
                     break;
-                } else if (parti[1].contains(".") || parti[1].contains(" ") || !parti[1].startsWith("/")
-                        || (!parti[2].startsWith("HTTP/"))) {
+                } else if (!risorsaValida(parti[1]) || parti[1].contains(" ") || (!parti[2].startsWith("HTTP/"))) {
                     inviaRisposta(400, "Bad Request", "text/plain; charset=utf-8", "Richiesta non supportata", false);
                     break;
                 } else if (!parti[2].equals("HTTP/1.0") && !parti[2].equals("HTTP/1.1")) {
@@ -208,13 +220,11 @@ public class ClientHandler extends Thread {
                         inviaRisposta(406, "Not Acceptable", "text/plain; charset=utf-8", "Formato non accettabile",
                                 continuaConnessione);
                     }
-
                 } else {
                     inviaRisposta(501, "Not Implemented", "text/plain; charset=utf-8",
-                            "Comando \"" + parti[0] + "\" non supportato.", continuaConnessione);
+                            "Comando " + parti[0] + " non supportato.", continuaConnessione);
                 }
             }
-
         } catch (IOException e) {
             System.err.println("Errore nella comunicazione con il client: " + e.getMessage());
         }
