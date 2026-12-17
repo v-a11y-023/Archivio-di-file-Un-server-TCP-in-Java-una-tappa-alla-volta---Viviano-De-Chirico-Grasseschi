@@ -24,7 +24,7 @@ public class ClientHandler extends Thread {
         try {
             byte[] byteContenuto = contenuto.getBytes(StandardCharsets.UTF_8);
             String connessione = keepAlive ? "keep-alive" : "close";
-
+            //punto 7 e 8
             String headers = "HTTP/1.0 " + codice + " " + frase + "\r\n" +
                     "Content-Type: " + tipo + "\r\n" +
                     "Content-Length: " + byteContenuto.length + "\r\n" +
@@ -39,7 +39,7 @@ public class ClientHandler extends Thread {
             System.err.println("Errore nell'invio della risposta: " + e.getMessage());
         }
     }
-
+    //breakdown risposta come chiesto da p.9
     private boolean risorsaValida(String risorsa) {
         if (risorsa == null || !risorsa.startsWith("/")) {
             return false;
@@ -61,7 +61,7 @@ public class ClientHandler extends Thread {
                 { "md", "text/markdown; charset=utf-8" },
         };
 
-        // MODIFICA 1b: usa rawOut al posto di out nel try-with-resources
+        // MODIFICA: usa rawOut al posto di out nel try-with-resources
         try (socket; in; rawOut) {
             boolean continuaConnessione = true;
 
@@ -94,7 +94,7 @@ public class ClientHandler extends Thread {
                             false);
                     break;
                 }
-
+                //hashmap richiesta dal punto 6
                 Map<String, String> headers = new HashMap<>();
                 String riga;
 
@@ -121,7 +121,7 @@ public class ClientHandler extends Thread {
 
                     headers.put(nome, valore);
                 }
-
+                //connessioni basate su HTTP 1.1 per la gestione della chiusura
                 String connectionHeader = headers.get("connection");
                 if (parti[2].equals("HTTP/1.1")) {
                     continuaConnessione = (connectionHeader == null || !connectionHeader.equalsIgnoreCase("close"));
@@ -134,7 +134,7 @@ public class ClientHandler extends Thread {
                 if (accept != null) {
                     accept = accept.toLowerCase();
                 }
-
+        //useragent funziona in ogni caso quando non speicificato
                 if (userAgent != null && !userAgent.isEmpty()) {
                     System.out.println("User-Agent: " + userAgent);
                 }
