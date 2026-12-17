@@ -27,7 +27,7 @@ public class ClientHandler extends Thread {
 
             String headers = "HTTP/1.0 " + codice + " " + frase + "\r\n" +
                     "Content-Type: " + tipo + "\r\n" +
-                    "Content-Length: " + byteContenuto.length + "\r\n" +
+                    "Content-Length: "+ byteContenuto.length + "\r\n" +
                     "Connection: " + connessione + "\r\n" +
                     (keepAlive ? "Keep-Alive: timeout=10\r\n" : "") +
                     "\r\n";
